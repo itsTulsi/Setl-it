@@ -80,9 +80,22 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(List.of(frontendOrigin));
-        configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("*"));
+        java.util.List<String> origins = new java.util.ArrayList<>();
+        if (frontendOrigin != null && !frontendOrigin.isBlank()) {
+            origins.add(frontendOrigin);
+        }
+        for (String localOrigin : java.util.List.of(
+                "http://localhost:5500", "http://127.0.0.1:5500",
+                "http://localhost:3000", "http://127.0.0.1:3000",
+                "http://localhost:8000", "http://127.0.0.1:8000",
+                "http://localhost:8080", "http://127.0.0.1:8080")) {
+            if (!origins.contains(localOrigin)) {
+                origins.add(localOrigin);
+            }
+        }
+        configuration.setAllowedOrigins(origins);
+        configuration.setAllowedMethods(java.util.List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        configuration.setAllowedHeaders(java.util.List.of("*"));
         configuration.setAllowCredentials(true);
         configuration.setMaxAge(3600L);
 

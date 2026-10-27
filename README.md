@@ -1,8 +1,133 @@
-# Spliz — social expense-splitting frontend prototype
+# Spliz — Full-Stack Shared Expense Management Application
 
-A responsive HTML/CSS/vanilla-JavaScript frontend for **Spliz**, a shared-expense manager with friend connections, group invitations, profile discovery, QR profiles, settlement suggestions, and a Fairness Simulator. The visual design follows the existing Spliz navy sidebar, warm off-white canvas, and restrained emerald accent, with the dashboard hierarchy inspired by the Zenix reference.
+A complete social shared-expense manager with friend connections, group invitations, profile discovery, profile QR codes, expense splitting (equal, exact, percentage), real-time balance calculations, automated settlement suggestions, fairness simulator, activity feeds, group budgets, and CSV export.
 
-> **Prototype status:** this is a frontend-only demo. The user directory, friend relationships, group invitations, QR profiles, preferences, expenses, and balances use local demo data in the current browser. No account, contact, friend request, group invitation, or financial record is persisted to a server/database yet. The interface calls out where real backend services are still required.
+The application comprises:
+- **Frontend (`spliz-frontend`)**: Vanilla HTML5, CSS3, and ES modules JavaScript (no Node.js build step needed).
+- **Backend (`spliz-backend`)**: Java 21, Spring Boot 3.4.5, Spring Security, Spring Data JPA, Flyway migrations, and PostgreSQL.
+
+---
+
+## 1. Stage 10: Frontend–Backend Integration Status
+
+Stage 10 connects the existing vanilla JavaScript frontend to the Spring Boot REST backend:
+- **Authentication**: Real account registration (`POST /api/auth/register`), login (`POST /api/auth/login`), logout (`POST /api/auth/logout`), and session verification (`GET /api/auth/me`).
+- **State Management**: Authoritative backend persistence in PostgreSQL for groups, members, expenses, shares, balances, settlements, friends, friend requests, group invitations, activity logs, budgets, preferences, and privacy settings.
+- **Service Layer**: Dedicated modules in `js/services/` (`auth-service.js`, `user-service.js`, `group-service.js`, `expense-service.js`, `social-service.js`, `settings-service.js`) over a centralized `js/api.js` client.
+- **Financial Precision**: All monetary inputs entered as Rupees are strictly converted to integer paise (`amount * 100`) before transmission; all received paise amounts are formatted to Rupees with `₹` and 2 decimal places.
+- **Strict Separation of Modes**: Real account mode connects strictly to the backend; failures display actionable error messages without falling back silently to demo state.
+
+---
+
+## 2. Running Locally
+
+### Prerequisites
+- **Java**: JDK 21+ (Java 21 or Java 25)
+- **Database**: PostgreSQL 15+ running on port `5434` (or configured via `application.properties`)
+  - Database: `spliz`
+  - User: `spliz_app`
+  - Password: `splizadmin@2319`
+- **HTTP Server**: Python 3 (`python -m http.server`) or VS Code Live Server extension
+
+---
+
+### Step 1: Start the Backend
+
+Open a terminal in `spliz-backend`:
+```powershell
+cd spliz-backend
+.\mvnw.cmd spring-boot:run
+```
+The backend starts on `http://localhost:8080`.
+The health endpoint is available at `GET http://localhost:8080/api/health`.
+
+To run backend tests (115 tests):
+```powershell
+cd spliz-backend
+.\mvnw.cmd test
+```
+
+---
+
+### Step 2: Start the Frontend
+
+Open a second terminal in `spliz-frontend`:
+```powershell
+cd spliz-frontend
+python -m http.server 5500
+```
+Open your browser to:
+`http://localhost:5500/login.html` (or `http://127.0.0.1:5500/login.html`)
+
+Allowed development origins configured in backend CORS:
+- `http://localhost:5500` / `http://127.0.0.1:5500`
+- `http://localhost:3000` / `http://127.0.0.1:3000`
+- `http://localhost:8000` / `http://127.0.0.1:8000`
+- `http://localhost:8080`
+
+---
+
+## 3. Real Backend Mode vs. Demo Mode
+
+Spliz supports two distinct operating modes:
+
+### Real Backend Mode (Default for Registered Accounts)
+- **Trigger**: Sign up with a new account via the "Create an account" form, or sign in with your registered email and password.
+- **Behavior**: All operations (groups, members, expenses, splits, balances, settlements, friends, requests, activity, budgets, QR tokens, preferences, CSV exports) are executed against the Spring Boot REST API and stored in PostgreSQL.
+- **Failure Handling**: If the backend is unreachable or returns an error, an error message/toast is displayed to the user. The application **never** silently replaces missing server data with demo fixtures.
+
+### Demo Mode (Offline Preview)
+- **Trigger**: Click **"Use demo"** on the login page, or sign in using `demo@spliz.app` / `spliz123`.
+- **Behavior**: Loads pre-populated mock data in browser `localStorage` (`spliz_demo_state`). This lets users explore the UI without running the PostgreSQL database or backend server.
+- **Visual Indicator**: The dashboard footer displays `"Demo data stays in this browser"` with an amber indicator dot.
+
+---
+
+## 4. Supported Authentication Methods
+
+| Method | Status | Details |
+|---|---|---|
+| **Email + Password** | **Production-Ready** | Validated, salted & hashed via Spring Security BCrypt. Full registration and login workflows connected. |
+| **Session + JWT Bearer** | **Production-Ready** | Dual-mode: Spring Security cookie session (`credentials: 'include'`) and `Authorization: Bearer <token>` support. |
+| **Mobile OTP** | **Preview / Demo-Only** | Backend schema includes `OtpChallenge` entities for SMS verification. However, public OTP endpoints require an SMS gateway integration (Twilio / AWS SNS / Fast2SMS). The UI provides preview code `246810`. |
+
+---
+
+## 5. Architecture & Project Structure
+
+```text
+Spliz/
+├── spliz-backend/               # Spring Boot Application
+│   ├── src/main/java/app/spliz/
+│   │   ├── config/              # SecurityConfig, Cors, WebMvc
+│   │   ├── controller/          # 11 REST controllers (Auth, Group, Expense, etc.)
+│   │   ├── dto/                 # Request & Response DTOs
+│   │   ├── entity/              # JPA Entities (User, Group, Expense, Share, Settlement...)
+│   │   ├── repository/          # Spring Data JPA repositories
+│   │   └── service/             # Domain & business logic services
+│   └── src/main/resources/
+│       ├── application.properties
+│       └── db/migration/        # Flyway schema migrations (V1 through V9)
+│
+└── spliz-frontend/              # Vanilla JS Frontend
+    ├── index.html               # Main workspace shell & modals
+    ├── login.html               # Authentication & onboarding
+    ├── css/
+    │   ├── styles.css           # Workspace theme, components, responsive layout
+    │   ├── auth.css             # Login / Register layout & panels
+    │   └── social.css           # Friends, QR, and social components
+    └── js/
+        ├── api.js               # Central HTTP client, ApiError, CSRF, auth headers
+        ├── auth.js              # Auth controller for login.html
+        ├── app.js               # Application coordinator & state controller
+        └── services/            # Thin API wrappers
+            ├── auth-service.js
+            ├── user-service.js
+            ├── group-service.js
+            ├── expense-service.js
+            ├── social-service.js
+            └── settings-service.js
+```
 
 ## What's included
 
