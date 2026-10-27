@@ -147,9 +147,11 @@ a { color: inherit; text-decoration: none; }
 .divider { height: 1px; background: #edf1ef; }
 .section-gap { margin-top: 22px; }
 .form-label { display: block; color: #485b60; font-size: 11px; font-weight: 700; margin-bottom: 7px; }
-.field { width: 100%; min-height: 42px; border: 1px solid #dfe8e4; background: white; border-radius: 9px; color: #30444a; padding: 10px 12px; outline: 0; transition: border-color .15s, box-shadow .15s; }
+.field { width: 100%; min-height: 42px; border: 1px solid #dfe8e4; background: white; border-radius: 9px; color: #30444a; padding: 10px 12px; outline: 0; transition: border-color .15s, box-shadow .15s; font-size: 13px; }
 .field:focus { border-color: #92cdb4; box-shadow: 0 0 0 3px rgba(29,155,114,.08); }
 .field::placeholder { color: #adb8b4; }
+select.field { color: #20353b; cursor: pointer; }
+select.field option { color: #1b343a; background: #ffffff; padding: 6px 10px; font-size: 13px; }
 textarea.field { min-height: 85px; resize: vertical; }
 .field-hint { color: #9aa7a3; font-size: 10px; margin-top: 6px; line-height: 1.5; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 15px; }
@@ -422,8 +424,10 @@ textarea.field { min-height: 85px; resize: vertical; }
 .form-error { display: none; border-radius: 8px; padding: 9px 11px; font-size: 10px; margin-top: 12px; color: #b34e4e; background: #fff1ee; }
 .form-error.show { display: block; }
 .check-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; }
-.check-item { display: flex; align-items: center; gap: 8px; padding: 9px; border: 1px solid #e7ede9; border-radius: 9px; color: #5c6f70; font-size: 10px; }
-.check-item input { accent-color: var(--green); }
+.check-item { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid #dfe8e4; border-radius: 9px; color: #233c41; font-size: 12px; font-weight: 500; background: #ffffff; cursor: pointer; user-select: none; transition: border-color .15s, background .15s; }
+.check-item:hover { border-color: #bad3c8; background: #fbfdfc; }
+.check-item input { accent-color: var(--green); cursor: pointer; width: 15px; height: 15px; flex-shrink: 0; }
+.check-item span { color: #233c41; font-size: 12px; font-weight: 600; line-height: 1.2; }
 .toast-stack { position: fixed; z-index: 150; right: 22px; bottom: 22px; display: grid; gap: 8px; width: min(350px, calc(100vw - 30px)); pointer-events: none; }
 .toast { display: flex; align-items: flex-start; gap: 10px; background: #17343c; color: #f1f7f4; padding: 13px 14px; border-radius: 11px; box-shadow: 0 12px 35px rgba(9,30,33,.2); animation: toast-in .2s ease-out; pointer-events: auto; }
 .toast .toast-icon { width: 24px; height: 24px; border-radius: 7px; background: rgba(217,242,119,.13); color: var(--lime); display: grid; place-items: center; flex: 0 0 auto; }

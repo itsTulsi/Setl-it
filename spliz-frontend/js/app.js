@@ -124,11 +124,30 @@ function isCurrentMemberOrUser(id) {
 
 function person(id) {
   if (!id) return { id: '', name: 'Unknown member', initials: '?', avatarClass: 'avatar-dev' };
-  if (state.people[id]) return state.people[id];
-  // Match by userId if GroupMember ID was passed, or vice versa
-  const match = Object.values(state.people).find(p => p.id === id || p.userId === id);
-  if (match) return match;
-  if (state.directory[id]) return state.directory[id];
+  let p = state.people[id];
+  if (!p) {
+    p = Object.values(state.people).find(x => x.id === id || x.userId === id);
+  }
+  if (!p) {
+    p = state.directory[id];
+  }
+  if (p) {
+    const isMe = (p.userId && p.userId === state.profile?.id) || p.id === state.profile?.id;
+    const pName = p.name || p.displayName || (isMe ? state.profile?.name : '') || 'Group member';
+    return {
+      ...p,
+      name: pName,
+      initials: p.initials || memberInitials(pName)
+    };
+  }
+  if (id === state.profile?.id) {
+    return {
+      id,
+      name: state.profile?.name || 'You',
+      initials: memberInitials(state.profile?.name || 'You'),
+      avatarClass: 'avatar-sab'
+    };
+  }
   return { id, name: 'Group member', initials: 'GM', avatarClass: 'avatar-dev' };
 }
 
@@ -165,7 +184,9 @@ function groupSettlements(groupId) {
 function isMember(groupId, memberId) {
   const group = groupById(groupId);
   if (!group || !group.members) return false;
-  return group.members.includes(memberId) || (state.people[memberId]?.userId && group.members.includes(state.people[memberId].userId));
+  return group.members.includes(memberId) ||
+    Boolean(state.people[memberId]?.userId && group.members.includes(state.people[memberId].userId)) ||
+    group.members.some(mId => state.people[mId]?.userId === memberId);
 }
 
 function relationship(userId) {
@@ -421,10 +442,8 @@ async function loadBackendData() {
     // 3. Load social data (friends, requests, invites)
     await loadSocialData();
 
-    // 4. Load group-specific details if a group exists
-    if (state.selectedGroupId) {
-      await loadGroupDetailsAndExpenses(state.selectedGroupId);
-    }
+    // 4. Load group-specific details and members for all groups so dropdowns and options are always populated
+    await Promise.all(state.groups.map(g => loadGroupDetailsAndExpenses(g.id)));
 
     // 5. Load preferences and privacy
     await loadSettingsData();
@@ -439,20 +458,32 @@ async function loadGroupDetailsAndExpenses(groupId) {
   try {
     // A. Fetch group details with members
     const groupDetails = await groupService.getGroupDetails(groupId);
+    let memberList = groupDetails?.members;
+    if (!memberList || !memberList.length) {
+      try {
+        memberList = await groupService.getMembers(groupId);
+      } catch (e) {
+        console.warn('Could not fetch members fallback:', e);
+      }
+    }
     const targetGroup = groupById(groupId);
-    if (targetGroup && groupDetails.members) {
-      targetGroup.members = groupDetails.members.map(m => {
+    if (targetGroup && Array.isArray(memberList)) {
+      targetGroup.members = memberList.map(m => {
+        const isMe = m.userId === state.profile?.id || m.id === state.profile?.id;
+        const memberName = m.name || m.displayName || m.fullName || (isMe ? state.profile?.name : '') || 'Group member';
         state.people[m.id] = {
           id: m.id,
           userId: m.userId,
-          name: m.displayName,
+          name: memberName,
           email: m.email,
-          initials: memberInitials(m.displayName),
-          avatarClass: 'avatar-dev',
+          initials: memberInitials(memberName),
+          avatarClass: isMe ? 'avatar-sab' : 'avatar-dev',
           role: m.role
         };
         // Also map by userId
-        state.people[m.userId] = state.people[m.id];
+        if (m.userId) {
+          state.people[m.userId] = state.people[m.id];
+        }
         return m.id;
       });
     }
@@ -807,8 +838,12 @@ function groupSelectOptions(selected = state.selectedGroupId) {
 
 function memberSelectOptions(groupId, selected) {
   const group = groupById(groupId);
-  if (!group || !group.members) return '';
-  return group.members.map(id => `<option value="${id}" ${id === selected ? 'selected' : ''}>${escapeHtml(person(id).name)}</option>`).join('');
+  if (!group || !group.members || !group.members.length) return '<option value="">No members found</option>';
+  return group.members.map(id => {
+    const p = person(id);
+    const label = isCurrentMemberOrUser(id) ? `${p.name} (you)` : p.name;
+    return `<option value="${id}" ${id === selected ? 'selected' : ''}>${escapeHtml(label)}</option>`;
+  }).join('');
 }
 
 function renderRecentExpenseRows(expenses) {
@@ -1200,8 +1235,8 @@ function modalContent(modal) {
   if (modal.type === 'add-member') {
     const group = groupById(modal.groupId || state.selectedGroupId) || state.groups[0];
     const groupId = group?.id;
-    const friendIds = state.social.friends.filter(id => !group?.members?.includes(id));
-    return `${modalHeader('Add someone to group', `Friends can be added directly. Others will receive a pending invitation to join ${escapeHtml(group?.name || 'this group')}.`)}<form id="modal-form" data-form="add-member" class="modal-body"><div class="form-grid"><div class="form-field full"><label class="form-label" for="member-group">Group</label><select class="field" id="member-group" name="groupId">${groupSelectOptions(groupId)}</select></div><div class="form-field full"><label class="form-label" for="member-type">Adding method</label><select class="field" id="member-type" name="memberType"><option value="friend">From friends list</option><option value="email">By email address</option></select></div><div class="form-field full" id="member-friend-wrap"><label class="form-label" for="member-friend">Select an accepted friend</label><select class="field" id="member-friend" name="friendId" ${friendIds.length ? 'required' : 'disabled'}>${friendIds.map(id => `<option value="${id}">${escapeHtml(profileFor(id).name)}</option>`).join('')}${!friendIds.length ? '<option value="">No additional friends available</option>' : ''}</select></div><div class="form-field full" id="member-email-wrap" hidden><label class="form-label" for="member-email">User email</label><input class="field" id="member-email" name="email" type="email" placeholder="friend@example.com" disabled /></div></div><div class="settings-note" id="member-invite-note"><strong>Direct add.</strong> Friends are added to the group immediately.</div><div class="form-error" id="form-error"></div>${modalFooter('Cancel', 'Add member')}</form>`;
+    const friendIds = state.social.friends.filter(id => !isMember(groupId, id));
+    return `${modalHeader('Add someone to group', `Friends can be added directly. Others will receive a pending invitation to join ${escapeHtml(group?.name || 'this group')}.`)}<form id="modal-form" data-form="add-member" class="modal-body"><div class="form-grid"><div class="form-field full"><label class="form-label" for="member-group">Group</label><select class="field" id="member-group" name="groupId">${groupSelectOptions(groupId)}</select></div><div class="form-field full"><label class="form-label" for="member-type">Adding method</label><select class="field" id="member-type" name="memberType"><option value="friend">From friends list</option><option value="email">By email address</option></select></div><div class="form-field full" id="member-friend-wrap"><label class="form-label" for="member-friend">Select an accepted friend</label><select class="field" id="member-friend" name="friendId" ${friendIds.length ? 'required' : 'disabled'}>${friendIds.map(id => `<option value="${id}">${escapeHtml(profileFor(id).name || person(id).name)}</option>`).join('')}${!friendIds.length ? '<option value="">No additional friends available</option>' : ''}</select></div><div class="form-field full" id="member-email-wrap" hidden><label class="form-label" for="member-email">User email</label><input class="field" id="member-email" name="email" type="email" placeholder="friend@example.com" disabled /></div></div><div class="settings-note" id="member-invite-note"><strong>Direct add.</strong> Friends are added to the group immediately.</div><div class="form-error" id="form-error"></div>${modalFooter('Cancel', 'Add member')}</form>`;
   }
   if (modal.type === 'invite-user-group') {
     const p = profileFor(modal.userId);
@@ -1219,7 +1254,11 @@ function expenseModalContent(expense) {
   const groupId = expense?.groupId || state.selectedGroupId || state.groups[0]?.id;
   const group = groupById(groupId);
   const selectedParticipants = expense?.participants || group?.members || [];
-  return `${modalHeader(expense ? 'Edit expense' : 'Add an expense', expense ? 'Update details and shares for this expense.' : 'Record a shared cost. Shares will be validated by the backend.')}<form id="modal-form" data-form="expense" data-edit-id="${expense?.id || ''}" class="modal-body"><div class="form-grid"><div class="form-field full"><label class="form-label" for="expense-description">What was it for?</label><input class="field" id="expense-description" name="description" required maxlength="160" value="${escapeHtml(expense?.description || '')}" placeholder="e.g. Dinner at the new place" /></div><div class="form-field"><label class="form-label" for="expense-amount">Amount (₹)</label><input class="field" id="expense-amount" name="amount" type="number" min="0.01" step="0.01" required value="${expense ? rupees(expense.amount).toFixed(2) : ''}" placeholder="850.00" /></div><div class="form-field"><label class="form-label" for="expense-group">Group</label><select class="field" id="expense-group" name="groupId">${groupSelectOptions(groupId)}</select></div><div class="form-field"><label class="form-label" for="expense-payer">Paid by</label><select class="field" id="expense-payer" name="paidBy">${memberSelectOptions(groupId, expense?.paidBy || group?.members?.[0])}</select></div><div class="form-field"><label class="form-label" for="expense-category">Category</label><select class="field" id="expense-category" name="category">${['Food','Stay','Transport','Tickets','Groceries','Essentials','Supplies','Other'].map(c => `<option ${c === (expense?.category || 'Food') ? 'selected' : ''}>${c}</option>`).join('')}</select></div><div class="form-field"><label class="form-label" for="expense-date">Date</label><input class="field" id="expense-date" name="date" type="date" max="2099-12-31" value="${expense?.date || todayISO()}" required /></div><div class="form-field"><label class="form-label" for="expense-method">Split method</label><select class="field" id="expense-method" name="splitMethod"><option value="EQUAL" ${(expense?.splitMethod || 'EQUAL') === 'EQUAL' ? 'selected' : ''}>Equal split</option><option value="EXACT" ${(expense?.splitMethod) === 'EXACT' ? 'selected' : ''}>Exact amounts</option><option value="PERCENTAGE" ${(expense?.splitMethod) === 'PERCENTAGE' ? 'selected' : ''}>Percentage split</option></select></div><div class="form-field full"><label class="form-label">Who was included?</label><div class="check-grid" id="expense-participant-grid">${(group?.members || []).map(id => `<label class="check-item"><input type="checkbox" name="participants" value="${id}" ${selectedParticipants.includes(id) ? 'checked' : ''} />${escapeHtml(person(id).name)}</label>`).join('')}</div><div class="field-hint">Only checked members are assigned shares. The payer can be different.</div></div><div class="form-field full" id="expense-custom-shares"></div></div><div class="form-error" id="form-error"></div>${modalFooter('Cancel', expense ? 'Save expense' : 'Add expense')}</form>`;
+  return `${modalHeader(expense ? 'Edit expense' : 'Add an expense', expense ? 'Update details and shares for this expense.' : 'Record a shared cost. Shares will be validated by the backend.')}<form id="modal-form" data-form="expense" data-edit-id="${expense?.id || ''}" class="modal-body"><div class="form-grid"><div class="form-field full"><label class="form-label" for="expense-description">What was it for?</label><input class="field" id="expense-description" name="description" required maxlength="160" value="${escapeHtml(expense?.description || '')}" placeholder="e.g. Dinner at the new place" /></div><div class="form-field"><label class="form-label" for="expense-amount">Amount (₹)</label><input class="field" id="expense-amount" name="amount" type="number" min="0.01" step="0.01" required value="${expense ? rupees(expense.amount).toFixed(2) : ''}" placeholder="850.00" /></div><div class="form-field"><label class="form-label" for="expense-group">Group</label><select class="field" id="expense-group" name="groupId">${groupSelectOptions(groupId)}</select></div><div class="form-field"><label class="form-label" for="expense-payer">Paid by</label><select class="field" id="expense-payer" name="paidBy">${memberSelectOptions(groupId, expense?.paidBy || group?.members?.[0])}</select></div><div class="form-field"><label class="form-label" for="expense-category">Category</label><select class="field" id="expense-category" name="category">${['Food','Stay','Transport','Tickets','Groceries','Essentials','Supplies','Other'].map(c => `<option ${c === (expense?.category || 'Food') ? 'selected' : ''}>${c}</option>`).join('')}</select></div><div class="form-field"><label class="form-label" for="expense-date">Date</label><input class="field" id="expense-date" name="date" type="date" max="2099-12-31" value="${expense?.date || todayISO()}" required /></div><div class="form-field"><label class="form-label" for="expense-method">Split method</label><select class="field" id="expense-method" name="splitMethod"><option value="EQUAL" ${(expense?.splitMethod || 'EQUAL') === 'EQUAL' ? 'selected' : ''}>Equal split</option><option value="EXACT" ${(expense?.splitMethod) === 'EXACT' ? 'selected' : ''}>Exact amounts</option><option value="PERCENTAGE" ${(expense?.splitMethod) === 'PERCENTAGE' ? 'selected' : ''}>Percentage split</option></select></div><div class="form-field full"><label class="form-label">Who was included?</label><div class="check-grid" id="expense-participant-grid">${(group?.members || []).map(id => {
+    const p = person(id);
+    const label = isCurrentMemberOrUser(id) ? `${p.name} (you)` : p.name;
+    return `<label class="check-item"><input type="checkbox" name="participants" value="${id}" ${selectedParticipants.includes(id) ? 'checked' : ''} /><span>${escapeHtml(label)}</span></label>`;
+  }).join('')}</div><div class="field-hint">Only checked members are assigned shares. The payer can be different.</div></div><div class="form-field full" id="expense-custom-shares"></div></div><div class="form-error" id="form-error"></div>${modalFooter('Cancel', expense ? 'Save expense' : 'Add expense')}</form>`;
 }
 
 function settlementModalContent(modal) {
@@ -1274,7 +1313,29 @@ function openModal(type, data = {}) {
   $('#modal-layer').classList.add('open');
   $('#modal-layer').setAttribute('aria-hidden', 'false');
   hydrateIcons(card);
-  if (type === 'expense') updateExpenseCustomShares();
+  if (type === 'expense') {
+    const groupId = currentModal.groupId || state.selectedGroupId || state.groups[0]?.id;
+    const grp = groupById(groupId);
+    if (state.isBackendMode && (!grp || !grp.members || !grp.members.length)) {
+      loadGroupDetailsAndExpenses(groupId).then(() => {
+        if (currentModal?.type === 'expense') {
+          const payerSelect = $('#expense-payer');
+          const participantGrid = $('#expense-participant-grid');
+          const updatedGrp = groupById(groupId);
+          if (payerSelect) payerSelect.innerHTML = memberSelectOptions(groupId, updatedGrp?.members?.[0]);
+          if (participantGrid) {
+            participantGrid.innerHTML = (updatedGrp?.members || []).map(id => {
+              const p = person(id);
+              const label = isCurrentMemberOrUser(id) ? `${p.name} (you)` : p.name;
+              return `<label class="check-item"><input type="checkbox" name="participants" value="${id}" checked /><span>${escapeHtml(label)}</span></label>`;
+            }).join('');
+          }
+          updateExpenseCustomShares();
+        }
+      });
+    }
+    updateExpenseCustomShares();
+  }
 }
 
 function closeModal() {
@@ -1355,22 +1416,60 @@ async function submitMember(form) {
       await loadSocialData();
       closeModal();
       render();
-      if (res.isPendingInvitation) {
-        toast('Invitation sent', 'A pending invitation was sent to this user.');
+      const isInvitation = res?.pendingInvite === true || res?.invitationStatus === 'PENDING' || Boolean(res?.invitationId);
+      if (isInvitation) {
+        toast('Group invitation sent', 'A pending invitation was sent to this user.');
       } else {
-        toast('Member added', 'User was added to the group.');
+        toast('Member added', 'Member added successfully.');
       }
     } else {
       const group = groupById(groupId);
       if (group) group.members.push(targetId);
       closeModal();
       render();
-      toast('Member added', 'Added to group.');
+      toast('Member added', 'Member added successfully.');
     }
   } catch (err) {
     showFormError(err.message || 'Failed to add member to group');
   } finally {
     if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Add member'; }
+  }
+}
+
+async function submitInviteUserGroup(form) {
+  const submitBtn = form.querySelector('button[type="submit"]');
+  const fd = new FormData(form);
+  const groupId = String(fd.get('groupId') || '');
+  const userId = form.dataset.userId;
+
+  if (!groupId) return showFormError('Select a group.');
+  if (!userId) return showFormError('User ID is missing.');
+
+  try {
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Sending…'; }
+    if (state.isBackendMode) {
+      const res = await groupService.addMember(groupId, { userId, role: 'MEMBER' });
+      await loadGroupDetailsAndExpenses(groupId);
+      await loadSocialData();
+      closeModal();
+      render();
+      const isInvitation = res?.pendingInvite === true || res?.invitationStatus === 'PENDING' || Boolean(res?.invitationId);
+      if (isInvitation) {
+        toast('Group invitation sent', 'A pending invitation was sent to this user.');
+      } else {
+        toast('Member added', 'Member added successfully.');
+      }
+    } else {
+      const group = groupById(groupId);
+      if (group && !group.members.includes(userId)) group.members.push(userId);
+      closeModal();
+      render();
+      toast('Member added', 'Member added successfully.');
+    }
+  } catch (err) {
+    showFormError(err.message || 'Failed to send invitation');
+  } finally {
+    if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Send group invitation'; }
   }
 }
 
@@ -1877,6 +1976,9 @@ document.body.addEventListener('click', async event => {
     case 'cancel-group-invite':
       await cancelGroupInvite(target.dataset.inviteId);
       break;
+    case 'invite-user-to-group':
+      openModal('invite-user-group', { userId: target.dataset.userId });
+      break;
     case 'rotate-qr-token':
       await rotateProfileQr();
       break;
@@ -1936,6 +2038,7 @@ document.body.addEventListener('submit', async event => {
     switch (formType) {
       case 'create-group': return await submitGroup(form);
       case 'add-member': return await submitMember(form);
+      case 'invite-user-group': return await submitInviteUserGroup(form);
       case 'expense': return await submitExpense(form);
       case 'settlement': return await submitSettlement(form);
       case 'budget': return await submitBudget(form);
@@ -2045,6 +2148,45 @@ document.body.addEventListener('change', event => {
   }
   if (target.id === 'expense-group-filter') {
     render();
+  }
+  if (target.id === 'expense-group') {
+    const newGroupId = target.value;
+    const updateModalForGroup = (groupId) => {
+      const grp = groupById(groupId);
+      const payerSelect = $('#expense-payer');
+      const participantGrid = $('#expense-participant-grid');
+      if (payerSelect) {
+        payerSelect.innerHTML = memberSelectOptions(groupId, grp?.members?.[0]);
+      }
+      if (participantGrid) {
+        participantGrid.innerHTML = (grp?.members || []).map(id => {
+          const p = person(id);
+          const label = isCurrentMemberOrUser(id) ? `${p.name} (you)` : p.name;
+          return `<label class="check-item"><input type="checkbox" name="participants" value="${id}" checked /><span>${escapeHtml(label)}</span></label>`;
+        }).join('');
+      }
+      updateExpenseCustomShares();
+    };
+    if (state.isBackendMode) {
+      loadGroupDetailsAndExpenses(newGroupId).then(() => updateModalForGroup(newGroupId));
+    } else {
+      updateModalForGroup(newGroupId);
+    }
+  }
+  if (target.id === 'settlement-group') {
+    const newGroupId = target.value;
+    const updateModalForSettlement = (groupId) => {
+      const grp = groupById(groupId);
+      const fromSelect = $('#settlement-from');
+      const toSelect = $('#settlement-to');
+      if (fromSelect) fromSelect.innerHTML = memberSelectOptions(groupId, grp?.members?.[0]);
+      if (toSelect) toSelect.innerHTML = memberSelectOptions(groupId, grp?.members?.find(id => id !== grp?.members?.[0]) || grp?.members?.[0]);
+    };
+    if (state.isBackendMode) {
+      loadGroupDetailsAndExpenses(newGroupId).then(() => updateModalForSettlement(newGroupId));
+    } else {
+      updateModalForSettlement(newGroupId);
+    }
   }
   if (target.id === 'member-type') {
     const isFriend = target.value === 'friend';
