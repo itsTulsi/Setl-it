@@ -1,0 +1,50 @@
+# -----------------------------------------------------------------------
+# Spliz – root .gitignore
+# -----------------------------------------------------------------------
+
+# Secrets – NEVER commit these
+.env
+*.env
+!*.env.example
+spliz-backend/.env
+spliz-backend/src/main/resources/application-local.yml
+spliz-backend/src/main/resources/application-secret.yml
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor / IDE
+.idea/
+*.iml
+*.iws
+.vscode/
+*.suo
+*.user
+*.sln.docstates
+nbproject/
+
+# Java / Maven build artifacts
+spliz-backend/target/
+spliz-backend/.mvn/wrapper/maven-wrapper.jar
+!spliz-backend/.mvn/wrapper/maven-wrapper.properties
+*.class
+*.jar
+*.war
+*.ear
+
+# Spring Boot
+spring-shell.log
+
+# Node (if frontend tooling added later)
+node_modules/
+npm-debug.log*
+yarn-error.log*
+
+# Python (local dev server)
+__pycache__/
+*.pyc
+
+# Docker
+*.log

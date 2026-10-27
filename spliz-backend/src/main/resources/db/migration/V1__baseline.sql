@@ -1,0 +1,3 @@
+-- Stage 1 baseline: no application tables yet.
+-- Tables will be added in Stage 2.
+-- This file establishes the Flyway migration baseline.

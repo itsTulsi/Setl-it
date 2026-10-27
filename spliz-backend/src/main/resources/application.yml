@@ -1,0 +1,28 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5434/spliz}
+    username: ${DB_USERNAME:spliz_app}
+    password: ${DB_PASSWORD:splizadmin@2319}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+
+logging:
+  level:
+    app.spliz: DEBUG
+    org.flywaydb: INFO
+    org.hibernate.SQL: DEBUG
+    org.springframework.security: INFO
