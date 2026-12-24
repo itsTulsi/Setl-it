@@ -6,6 +6,7 @@ import app.spliz.entity.Group;
 import app.spliz.entity.GroupMember;
 import app.spliz.entity.Settlement;
 import app.spliz.entity.enums.GroupRole;
+import app.spliz.event.AppEvent;
 import app.spliz.exception.BadRequestException;
 import app.spliz.exception.ForbiddenException;
 import app.spliz.exception.ResourceNotFoundException;
@@ -13,6 +14,7 @@ import app.spliz.repository.GroupMemberRepository;
 import app.spliz.repository.GroupRepository;
 import app.spliz.repository.SettlementRepository;
 import app.spliz.service.SettlementService;
+import app.spliz.service.SseEmitterService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,16 +31,19 @@ public class SettlementServiceImpl implements SettlementService {
     private final GroupRepository groupRepository;
     private final GroupMemberRepository groupMemberRepository;
     private final app.spliz.service.ActivityLogService activityLogService;
+    private final SseEmitterService sseEmitterService;
 
     public SettlementServiceImpl(
             SettlementRepository settlementRepository,
             GroupRepository groupRepository,
             GroupMemberRepository groupMemberRepository,
-            app.spliz.service.ActivityLogService activityLogService) {
+            app.spliz.service.ActivityLogService activityLogService,
+            SseEmitterService sseEmitterService) {
         this.settlementRepository = settlementRepository;
         this.groupRepository = groupRepository;
         this.groupMemberRepository = groupMemberRepository;
         this.activityLogService = activityLogService;
+        this.sseEmitterService = sseEmitterService;
     }
 
     @Override
@@ -92,6 +97,9 @@ public class SettlementServiceImpl implements SettlementService {
                 "Recorded settlement of ₹" + java.math.BigDecimal.valueOf(saved.getAmountPaise(), 2).toPlainString()
                         + " from " + paidByMember.getUser().getDisplayName() + " to " + paidToMember.getUser().getDisplayName()
         );
+
+        sseEmitterService.sendToGroup(groupId, AppEvent.of("settlement.created", saved.getId(), groupId, currentUserId));
+        sseEmitterService.sendToGroup(groupId, AppEvent.of("balance.updated", saved.getId(), groupId, currentUserId));
 
         return mapToSettlementResponse(saved);
     }

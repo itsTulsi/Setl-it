@@ -78,4 +78,22 @@ public class UserController {
         UserPrivacyDto response = userService.updatePrivacy(currentUserId, request);
         return ResponseEntity.ok(response);
     }
+
+    @PostMapping("/password")
+    public ResponseEntity<Void> changeMyPasswordPost(
+            @Valid @RequestBody ChangePasswordRequest request,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+        UUID currentUserId = getAuthenticatedUserId(userDetails);
+        userService.changePassword(currentUserId, request);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/password")
+    public ResponseEntity<Void> changeMyPasswordPut(
+            @Valid @RequestBody ChangePasswordRequest request,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+        UUID currentUserId = getAuthenticatedUserId(userDetails);
+        userService.changePassword(currentUserId, request);
+        return ResponseEntity.noContent().build();
+    }
 }

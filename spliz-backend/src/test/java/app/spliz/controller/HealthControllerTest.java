@@ -22,6 +22,7 @@ class HealthControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith("application/json"))
                 .andExpect(jsonPath("$.status").value("UP"))
-                .andExpect(jsonPath("$.application").value("Spliz"));
+                .andExpect(jsonPath("$.application").value("Setl-it"))
+                .andExpect(jsonPath("$.tagline").value("Split fair. Settle fast."));
     }
 }

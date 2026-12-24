@@ -9,6 +9,7 @@ import app.spliz.entity.GroupMember;
 import app.spliz.entity.User;
 import app.spliz.entity.enums.BudgetPeriod;
 import app.spliz.entity.enums.GroupRole;
+import app.spliz.event.AppEvent;
 import app.spliz.exception.BadRequestException;
 import app.spliz.exception.DuplicateResourceException;
 import app.spliz.exception.ForbiddenException;
@@ -19,6 +20,7 @@ import app.spliz.repository.GroupRepository;
 import app.spliz.repository.UserRepository;
 import app.spliz.service.ActivityLogService;
 import app.spliz.service.GroupBudgetService;
+import app.spliz.service.SseEmitterService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,18 +38,21 @@ public class GroupBudgetServiceImpl implements GroupBudgetService {
     private final GroupMemberRepository groupMemberRepository;
     private final UserRepository userRepository;
     private final ActivityLogService activityLogService;
+    private final SseEmitterService sseEmitterService;
 
     public GroupBudgetServiceImpl(
             GroupBudgetRepository groupBudgetRepository,
             GroupRepository groupRepository,
             GroupMemberRepository groupMemberRepository,
             UserRepository userRepository,
-            ActivityLogService activityLogService) {
+            ActivityLogService activityLogService,
+            SseEmitterService sseEmitterService) {
         this.groupBudgetRepository = groupBudgetRepository;
         this.groupRepository = groupRepository;
         this.groupMemberRepository = groupMemberRepository;
         this.userRepository = userRepository;
         this.activityLogService = activityLogService;
+        this.sseEmitterService = sseEmitterService;
     }
 
     @Override
@@ -129,6 +134,8 @@ public class GroupBudgetServiceImpl implements GroupBudgetService {
                 "Updated group budget to " + formatAmount(saved.getAmountPaise()) + " (" + period + ")"
         );
 
+        sseEmitterService.sendToGroup(groupId, AppEvent.of("budget.updated", saved.getId(), groupId, currentUserId));
+
         return mapToResponse(saved);
     }
 
@@ -158,6 +165,8 @@ public class GroupBudgetServiceImpl implements GroupBudgetService {
                 "Updated group budget to " + formatAmount(saved.getAmountPaise()) + " (" + saved.getPeriod() + ")"
         );
 
+        sseEmitterService.sendToGroup(groupId, AppEvent.of("budget.updated", saved.getId(), groupId, currentUserId));
+
         return mapToResponse(saved);
     }
 
@@ -180,6 +189,8 @@ public class GroupBudgetServiceImpl implements GroupBudgetService {
                 budgetId,
                 "Deleted group budget"
         );
+
+        sseEmitterService.sendToGroup(groupId, AppEvent.of("budget.updated", budgetId, groupId, currentUserId));
     }
 
     private Group validateAdminOrOwnerAccess(UUID groupId, UUID currentUserId) {

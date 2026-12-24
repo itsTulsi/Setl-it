@@ -16,7 +16,8 @@ public class HealthController {
     public ResponseEntity<Map<String, String>> health() {
         Map<String, String> response = new LinkedHashMap<>();
         response.put("status", "UP");
-        response.put("application", "Spliz");
+        response.put("application", "Setl-it");
+        response.put("tagline", "Split fair. Settle fast.");
         return ResponseEntity.ok(response);
     }
 }

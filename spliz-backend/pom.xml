@@ -15,8 +15,8 @@
     <artifactId>spliz-backend</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <packaging>jar</packaging>
-    <name>spliz-backend</name>
-    <description>Spliz expense-splitting backend – Stage 1</description>
+    <name>setlit-backend</name>
+    <description>Setl-it — Split fair. Settle fast. Shared expense-splitting backend</description>
 
     <properties>
         <java.version>21</java.version>

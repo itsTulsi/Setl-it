@@ -8,6 +8,7 @@ import app.spliz.entity.GroupMember;
 import app.spliz.entity.User;
 import app.spliz.entity.enums.GroupRole;
 import app.spliz.entity.enums.SplitMethod;
+import app.spliz.event.AppEvent;
 import app.spliz.exception.BadRequestException;
 import app.spliz.exception.ForbiddenException;
 import app.spliz.exception.ResourceNotFoundException;
@@ -16,6 +17,7 @@ import app.spliz.repository.ExpenseShareRepository;
 import app.spliz.repository.GroupMemberRepository;
 import app.spliz.repository.GroupRepository;
 import app.spliz.service.ExpenseService;
+import app.spliz.service.SseEmitterService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,18 +34,21 @@ public class ExpenseServiceImpl implements ExpenseService {
     private final GroupRepository groupRepository;
     private final GroupMemberRepository groupMemberRepository;
     private final app.spliz.service.ActivityLogService activityLogService;
+    private final SseEmitterService sseEmitterService;
 
     public ExpenseServiceImpl(
             ExpenseRepository expenseRepository,
             ExpenseShareRepository expenseShareRepository,
             GroupRepository groupRepository,
             GroupMemberRepository groupMemberRepository,
-            app.spliz.service.ActivityLogService activityLogService) {
+            app.spliz.service.ActivityLogService activityLogService,
+            SseEmitterService sseEmitterService) {
         this.expenseRepository = expenseRepository;
         this.expenseShareRepository = expenseShareRepository;
         this.groupRepository = groupRepository;
         this.groupMemberRepository = groupMemberRepository;
         this.activityLogService = activityLogService;
+        this.sseEmitterService = sseEmitterService;
     }
 
     @Override
@@ -87,6 +92,9 @@ public class ExpenseServiceImpl implements ExpenseService {
         List<ExpenseShare> savedShares = expenseShareRepository.saveAll(shares);
 
         activityLogService.log(group, caller.getUser(), "EXPENSE_CREATED", "EXPENSE", savedExpense.getId(), "Created expense '" + savedExpense.getDescription() + "'");
+
+        sseEmitterService.sendToGroup(groupId, AppEvent.of("expense.created", savedExpense.getId(), groupId, currentUserId));
+        sseEmitterService.sendToGroup(groupId, AppEvent.of("balance.updated", savedExpense.getId(), groupId, currentUserId));
 
         return mapToExpenseResponse(savedExpense, savedShares);
     }
@@ -188,6 +196,10 @@ public class ExpenseServiceImpl implements ExpenseService {
 
         Expense saved = expenseRepository.save(expense);
         activityLogService.log(expense.getGroup(), caller.getUser(), "EXPENSE_UPDATED", "EXPENSE", saved.getId(), "Updated expense '" + saved.getDescription() + "'");
+
+        sseEmitterService.sendToGroup(groupId, AppEvent.of("expense.updated", saved.getId(), groupId, currentUserId));
+        sseEmitterService.sendToGroup(groupId, AppEvent.of("balance.updated", saved.getId(), groupId, currentUserId));
+
         return mapToExpenseResponse(saved, shares);
     }
 
@@ -214,6 +226,9 @@ public class ExpenseServiceImpl implements ExpenseService {
         expenseRepository.save(expense);
 
         activityLogService.log(expense.getGroup(), caller.getUser(), "EXPENSE_DELETED", "EXPENSE", expense.getId(), "Deleted expense '" + expense.getDescription() + "'");
+
+        sseEmitterService.sendToGroup(groupId, AppEvent.of("expense.deleted", expense.getId(), groupId, currentUserId));
+        sseEmitterService.sendToGroup(groupId, AppEvent.of("balance.updated", expense.getId(), groupId, currentUserId));
     }
 
     private GroupMember resolveMember(UUID groupId, UUID memberOrUserId, GroupMember fallback) {

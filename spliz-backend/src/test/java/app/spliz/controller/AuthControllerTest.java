@@ -25,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -356,9 +357,10 @@ class AuthControllerTest {
                         .content(objectMapper.writeValueAsString(loginReq)))
                 .andExpect(status().isOk());
 
-        // Perform logout
+        // Perform logout (session-based POST requires CSRF token)
         mockMvc.perform(post("/api/auth/logout")
-                        .session(session))
+                        .session(session)
+                        .with(csrf()))
                 .andExpect(status().isNoContent());
 
         assertTrue(session.isInvalid());
@@ -376,6 +378,6 @@ class AuthControllerTest {
         mockMvc.perform(get("/api/health"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"))
-                .andExpect(jsonPath("$.application").value("Spliz"));
+                .andExpect(jsonPath("$.application").value("Setl-it"));
     }
 }

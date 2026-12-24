@@ -1,21 +1,24 @@
-# Spliz — Full-Stack Shared Expense Management Application
+# Setl-it — Split fair. Settle fast.
 
-A complete social shared-expense manager with friend connections, group invitations, profile discovery, profile QR codes, expense splitting (equal, exact, percentage), real-time balance calculations, automated settlement suggestions, fairness simulator, activity feeds, group budgets, and CSV export.
+A full-stack social shared-expense manager with friend connections, group invitations, profile discovery, profile QR codes, expense splitting (equal, exact, percentage), real-time balance calculations, automated settlement suggestions, fairness simulator, activity feeds, group budgets, CSV export, and multi-user real-time updates via Server-Sent Events (SSE).
 
 The application comprises:
-- **Frontend (`spliz-frontend`)**: Vanilla HTML5, CSS3, and ES modules JavaScript (no Node.js build step needed).
+- **Frontend (`spliz-frontend`)**: Modern React 18, TypeScript, Vite, TanStack Query v5, and Server-Sent Events real-time client.
+- **Frontend Vanilla Backup (`spliz-frontend-vanilla`)**: Pristine backup of the original vanilla HTML5, CSS3, and ES modules JavaScript frontend.
 - **Backend (`spliz-backend`)**: Java 21, Spring Boot 3.4.5, Spring Security, Spring Data JPA, Flyway migrations, and PostgreSQL.
 
 ---
 
-## 1. Stage 10: Frontend–Backend Integration Status
+## 1. Stage 10.5: React Migration & Real-Time Updates Status
 
-Stage 10 connects the existing vanilla JavaScript frontend to the Spring Boot REST backend:
-- **Authentication**: Real account registration (`POST /api/auth/register`), login (`POST /api/auth/login`), logout (`POST /api/auth/logout`), and session verification (`GET /api/auth/me`).
-- **State Management**: Authoritative backend persistence in PostgreSQL for groups, members, expenses, shares, balances, settlements, friends, friend requests, group invitations, activity logs, budgets, preferences, and privacy settings.
-- **Service Layer**: Dedicated modules in `js/services/` (`auth-service.js`, `user-service.js`, `group-service.js`, `expense-service.js`, `social-service.js`, `settings-service.js`) over a centralized `js/api.js` client.
-- **Financial Precision**: All monetary inputs entered as Rupees are strictly converted to integer paise (`amount * 100`) before transmission; all received paise amounts are formatted to Rupees with `₹` and 2 decimal places.
-- **Strict Separation of Modes**: Real account mode connects strictly to the backend; failures display actionable error messages without falling back silently to demo state.
+Stage 10.5 migrated the entire frontend to React with real-time SSE updates:
+- **Architecture**: React 18 + TypeScript + Vite + TanStack Query v5.
+- **Real-Time Pipeline**: Spring Boot Server-Sent Events (`GET /api/events`) with thread-safe user emitter mapping, 25-second heartbeats, 30-minute timeout, and multi-user event broadcast for friend requests, group invites, expenses, settlements, and balances.
+- **Reactive UI**: TanStack Query automatically invalidates cache keys and displays contextual toast notifications when SSE events arrive—zero browser reloads needed.
+- **Authentication**: Dual session cookie + JWT authentication with `credentials: 'include'`, CSRF protection (`CookieCsrfTokenRepository` / `X-XSRF-TOKEN`) on cookie-session writes, and `POST /api/users/me/password`.
+- **OTP & Email Workflows**: `OtpDeliveryService` (development-only mock adapter active only when `!prod` and `SPLIZ_OTP_MODE=mock`, keyed HMAC-SHA256 verifiers, 5-minute expiry, attempt caps, rate limiting) and `EmailDeliveryService` (development outbox adapter + env-configured SMTP adapter stub) for email verification and password reset.
+- **Styling Preservation**: 100% preservation of all CSS design tokens, typography, spacing, responsive layouts, and 35+ SVG icons.
+- **Testing**: 129 backend tests passing (`BUILD SUCCESS`), including `Stage10RealTimeIntegrationTest`, `EventStreamControllerTest`, and `Stage11AuthHardeningTest`; 0 TypeScript errors.
 
 ---
 
@@ -23,11 +26,11 @@ Stage 10 connects the existing vanilla JavaScript frontend to the Spring Boot RE
 
 ### Prerequisites
 - **Java**: JDK 21+ (Java 21 or Java 25)
+- **Node.js**: Node.js 18+ and npm
 - **Database**: PostgreSQL 15+ running on port `5434` (or configured via `application.properties`)
   - Database: `spliz`
   - User: `spliz_app`
   - Password: `splizadmin@2319`
-- **HTTP Server**: Python 3 (`python -m http.server`) or VS Code Live Server extension
 
 ---
 
@@ -41,7 +44,7 @@ cd spliz-backend
 The backend starts on `http://localhost:8080`.
 The health endpoint is available at `GET http://localhost:8080/api/health`.
 
-To run backend tests (115 tests):
+To run backend tests (129 tests):
 ```powershell
 cd spliz-backend
 .\mvnw.cmd test
@@ -49,15 +52,17 @@ cd spliz-backend
 
 ---
 
-### Step 2: Start the Frontend
+### Step 2: Start the React Frontend
 
 Open a second terminal in `spliz-frontend`:
 ```powershell
 cd spliz-frontend
-python -m http.server 5500
+npm.cmd run dev
 ```
 Open your browser to:
-`http://localhost:5500/login.html` (or `http://127.0.0.1:5500/login.html`)
+`http://localhost:5500`
+
+The Vite development server runs on port 5500 and proxies `/api/*` calls directly to the Spring Boot backend at `http://localhost:8080`.
 
 Allowed development origins configured in backend CORS:
 - `http://localhost:5500` / `http://127.0.0.1:5500`
@@ -69,7 +74,7 @@ Allowed development origins configured in backend CORS:
 
 ## 3. Real Backend Mode vs. Demo Mode
 
-Spliz supports two distinct operating modes:
+Setl-it supports two distinct operating modes:
 
 ### Real Backend Mode (Default for Registered Accounts)
 - **Trigger**: Sign up with a new account via the "Create an account" form, or sign in with your registered email and password.
@@ -77,8 +82,8 @@ Spliz supports two distinct operating modes:
 - **Failure Handling**: If the backend is unreachable or returns an error, an error message/toast is displayed to the user. The application **never** silently replaces missing server data with demo fixtures.
 
 ### Demo Mode (Offline Preview)
-- **Trigger**: Click **"Use demo"** on the login page, or sign in using `demo@spliz.app` / `spliz123`.
-- **Behavior**: Loads pre-populated mock data in browser `localStorage` (`spliz_demo_state`). This lets users explore the UI without running the PostgreSQL database or backend server.
+- **Trigger**: Click **"Use demo"** on the login page.
+- **Behavior**: Loads pre-populated mock data in the browser (`setlit_demo_session` / `demo@setlit.app`). This lets users explore the UI without running the PostgreSQL database or backend server.
 - **Visual Indicator**: The dashboard footer displays `"Demo data stays in this browser"` with an amber indicator dot.
 
 ---
@@ -87,46 +92,41 @@ Spliz supports two distinct operating modes:
 
 | Method | Status | Details |
 |---|---|---|
-| **Email + Password** | **Production-Ready** | Validated, salted & hashed via Spring Security BCrypt. Full registration and login workflows connected. |
-| **Session + JWT Bearer** | **Production-Ready** | Dual-mode: Spring Security cookie session (`credentials: 'include'`) and `Authorization: Bearer <token>` support. |
-| **Mobile OTP** | **Preview / Demo-Only** | Backend schema includes `OtpChallenge` entities for SMS verification. However, public OTP endpoints require an SMS gateway integration (Twilio / AWS SNS / Fast2SMS). The UI provides preview code `246810`. |
+| **Email + Password** | **Implemented & Tested** | Validated, salted & hashed via Spring Security BCrypt. Full registration, login, password change, and forgot/reset flows connected. |
+| **Session + JWT Bearer + CSRF** | **Implemented & Tested** | Dual-mode: Spring Security HttpOnly cookie session (`credentials: 'include'`) with `X-XSRF-TOKEN` CSRF protection, plus `Authorization: Bearer <token>`. |
+| **Mobile OTP** | **Development Mock Adapter** | `POST /api/auth/otp/request` & `/verify` backed by `OtpChallenge` (HMAC-SHA256 verifier, 5-min expiry, attempt caps, rate limits). `DevelopmentOtpDeliveryService` logs codes locally (`!prod`, `SPLIZ_OTP_MODE=mock`) and never sends SMS or marks mobile verified. Real SMS requires wiring a `ProviderOtpDeliveryService`. |
+| **Email Verification & Reset** | **Dev Adapter Implemented / SMTP Planned** | `EmailDeliveryService` issues 1-time SHA-256 hashed tokens (`DevelopmentEmailDeliveryService` logs links locally; `SmtpEmailDeliveryService` fails closed until wired to SMTP credentials via env vars). |
 
 ---
 
 ## 5. Architecture & Project Structure
 
 ```text
-Spliz/
-├── spliz-backend/               # Spring Boot Application
+Setl-it/
+├── spliz-backend/               # Spring Boot 3.4.5 Application (Java 21+)
 │   ├── src/main/java/app/spliz/
-│   │   ├── config/              # SecurityConfig, Cors, WebMvc
-│   │   ├── controller/          # 11 REST controllers (Auth, Group, Expense, etc.)
-│   │   ├── dto/                 # Request & Response DTOs
+│   │   ├── config/              # SecurityConfig (CORS, CSRF, Session/JWT)
+│   │   ├── controller/          # REST controllers (Auth, User, Group, Expense, Friend, QR, SSE)
+│   │   ├── dto/                 # Validated Request & Response DTOs
 │   │   ├── entity/              # JPA Entities (User, Group, Expense, Share, Settlement...)
 │   │   ├── repository/          # Spring Data JPA repositories
-│   │   └── service/             # Domain & business logic services
+│   │   └── service/             # Domain logic, OTP/Email adapters, SSE emitter
 │   └── src/main/resources/
-│       ├── application.properties
-│       └── db/migration/        # Flyway schema migrations (V1 through V9)
+│       ├── application.yml
+│       └── db/migration/        # Flyway schema migrations (V1 through V5)
 │
-└── spliz-frontend/              # Vanilla JS Frontend
-    ├── index.html               # Main workspace shell & modals
-    ├── login.html               # Authentication & onboarding
-    ├── css/
-    │   ├── styles.css           # Workspace theme, components, responsive layout
-    │   ├── auth.css             # Login / Register layout & panels
-    │   └── social.css           # Friends, QR, and social components
-    └── js/
-        ├── api.js               # Central HTTP client, ApiError, CSRF, auth headers
-        ├── auth.js              # Auth controller for login.html
-        ├── app.js               # Application coordinator & state controller
-        └── services/            # Thin API wrappers
-            ├── auth-service.js
-            ├── user-service.js
-            ├── group-service.js
-            ├── expense-service.js
-            ├── social-service.js
-            └── settings-service.js
+├── spliz-frontend/              # React 18 + TypeScript + Vite Frontend
+│   ├── index.html
+│   ├── vite.config.ts           # Dev server on :5500, /api proxy to :8080
+│   └── src/
+│       ├── components/          # Layout, modals, common UI & icons
+│       ├── context/             # AuthContext, ToastContext
+│       ├── hooks/               # useAuth, useEventStream (SSE), useToast
+│       ├── lib/api/             # apiClient (CSRF + cookies + Bearer) & service wrappers
+│       ├── pages/               # Overview, Groups, Friends, Expenses, Simulator, Settlements, Activity, Budget, Settings, Login
+│       └── styles/              # Preserved CSS design system
+│
+└── spliz-frontend-vanilla/      # Pristine backup of original vanilla JS prototype
 ```
 
 ## What's included

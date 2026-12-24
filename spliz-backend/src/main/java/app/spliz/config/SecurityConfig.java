@@ -16,6 +16,11 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -54,9 +59,42 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        CookieCsrfTokenRepository csrfTokenRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        csrfTokenRepository.setCookiePath("/");
+
+        CsrfTokenRequestAttributeHandler csrfRequestHandler = new CsrfTokenRequestAttributeHandler();
+        csrfRequestHandler.setCsrfRequestAttributeName(null);
+
+        RequestMatcher publicPreSessionAuthMatcher = new OrRequestMatcher(
+                new AntPathRequestMatcher("/api/auth/login", "POST"),
+                new AntPathRequestMatcher("/api/auth/register", "POST"),
+                new AntPathRequestMatcher("/api/auth/otp/**", "POST"),
+                new AntPathRequestMatcher("/api/auth/password/**", "POST"),
+                new AntPathRequestMatcher("/api/auth/email/verify/confirm", "POST")
+        );
+
+        RequestMatcher csrfRequiredMatcher = request -> {
+            if (!org.springframework.security.web.csrf.CsrfFilter.DEFAULT_CSRF_MATCHER.matches(request)) {
+                return false;
+            }
+            String authHeader = request.getHeader("Authorization");
+            if (authHeader != null && authHeader.startsWith("Bearer ")) {
+                return false;
+            }
+            if (publicPreSessionAuthMatcher.matches(request)) {
+                return false;
+            }
+            jakarta.servlet.http.HttpSession session = request.getSession(false);
+            return session != null && session.getAttribute("SPRING_SECURITY_CONTEXT") != null;
+        };
+
         http
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-            .csrf(csrf -> csrf.disable())
+            .csrf(csrf -> csrf
+                .csrfTokenRepository(csrfTokenRepository)
+                .csrfTokenRequestHandler(csrfRequestHandler)
+                .requireCsrfProtectionMatcher(csrfRequiredMatcher)
+            )
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
             .exceptionHandling(exceptions -> exceptions
                 .authenticationEntryPoint(authenticationEntryPoint)
@@ -64,9 +102,15 @@ public class SecurityConfig {
             )
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/register").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/logout").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/auth/otp/request").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/auth/otp/verify").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/auth/email/verify/confirm").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/auth/password/forgot").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/auth/password/reset").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/profile-tokens/**").permitAll()
                 .anyRequest().authenticated()
             )

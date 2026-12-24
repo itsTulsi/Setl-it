@@ -4,73 +4,18 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#142b36" />
-  <meta name="description" content="Spliz — shared expenses, clearer balances, fewer awkward money conversations." />
-  <title>Spliz — Shared expenses, made clear</title>
+  <meta name="description" content="Setl-it — Split fair. Settle fast. Shared expenses, clearer balances, fewer awkward money conversations." />
+  <title>Setl-it — Split fair. Settle fast.</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💸</text></svg>" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/styles.css" />
-  <link rel="stylesheet" href="./css/social.css" />
+  <link rel="stylesheet" href="/css/styles.css" />
+  <link rel="stylesheet" href="/css/social.css" />
+  <link rel="stylesheet" href="/css/auth.css" />
 </head>
 <body>
-  <div class="app-shell">
-    <aside class="sidebar" id="sidebar">
-      <div class="brand-row">
-        <div class="brand-mark"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M8 18.5 14.1 24.5 28 10.8" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 3.5a14.5 14.5 0 1 0 14.5 14.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" opacity=".7"/></svg></div>
-        <div class="brand-copy"><span class="brand-name">Spliz<span>.</span></span><small>money, made simple</small></div>
-        <button class="sidebar-collapse icon-button" data-action="toggle-sidebar" aria-label="Collapse sidebar"><span class="icon icon-chevrons"></span></button>
-      </div>
-
-      <div class="workspace-label">WORKSPACE</div>
-      <nav class="main-nav" aria-label="Main navigation">
-        <button class="nav-item active" data-page="overview"><span class="nav-icon icon icon-grid"></span><span>Overview</span></button>
-        <button class="nav-item" data-page="groups"><span class="nav-icon icon icon-users"></span><span>My groups</span><span class="nav-count" id="nav-group-count">3</span></button>
-        <button class="nav-item" data-page="friends"><span class="nav-icon icon icon-users"></span><span>Friends & discover</span><span class="nav-count" id="nav-friend-count">2</span></button>
-        <button class="nav-item" data-page="expenses"><span class="nav-icon icon icon-receipt"></span><span>Expenses</span></button>
-        <button class="nav-item" data-page="simulator"><span class="nav-icon icon icon-scale"></span><span>Fairness simulator</span><span class="nav-new">TRY</span></button>
-        <button class="nav-item" data-page="settlements"><span class="nav-icon icon icon-exchange"></span><span>Settle up</span></button>
-        <button class="nav-item" data-page="activity"><span class="nav-icon icon icon-clock"></span><span>Activity</span></button>
-        <button class="nav-item" data-page="budget"><span class="nav-icon icon icon-chart"></span><span>Budget & insights</span></button>
-        <button class="nav-item" data-page="settings"><span class="nav-icon icon icon-settings"></span><span>Settings</span></button>
-      </nav>
-
-      <div class="sidebar-section-heading"><span>YOUR SPACES</span><button class="tiny-plus" data-action="open-create-group" aria-label="Create a group">+</button></div>
-      <div class="space-list" id="sidebar-groups"></div>
-
-      <div class="sidebar-bottom">
-        <div class="tip-card">
-          <div class="tip-icon"><span class="icon icon-spark"></span></div>
-          <div><strong>Keep it fair.</strong><p>Try a different split before changing the real numbers.</p></div>
-          <button class="tip-link" data-page="simulator">Open simulator <span>↗</span></button>
-        </div>
-        <button class="profile-mini" data-action="open-settings">
-          <span class="avatar avatar-sab">S</span><span class="profile-mini-copy"><strong>Sabareesh</strong><small>Demo workspace</small></span><span class="icon icon-more"></span>
-        </button>
-      </div>
-    </aside>
-
-    <div class="main-shell">
-      <header class="topbar">
-        <button class="mobile-menu icon-button" data-action="toggle-sidebar" aria-label="Open navigation"><span class="icon icon-menu"></span></button>
-        <div class="breadcrumbs"><span>Workspace</span><span class="crumb-slash">/</span><strong id="breadcrumb-current">Overview</strong></div>
-        <div class="topbar-actions">
-          <div class="search-wrap"><span class="icon icon-search"></span><input id="global-search" type="search" placeholder="Search expenses, people…" aria-label="Search expenses and people" /><kbd>⌘ K</kbd></div>
-          <button class="icon-button notification-button" data-action="show-notifications" aria-label="Notifications"><span class="icon icon-bell"></span><i></i></button>
-          <span class="topbar-divider"></span>
-          <button class="top-profile" data-action="open-settings"><span class="avatar avatar-sab">S</span><span><strong>Sabareesh</strong><small>My account</small></span><span class="icon icon-chevron-down"></span></button>
-        </div>
-      </header>
-
-      <main class="page-content" id="page-content" tabindex="-1"></main>
-      <footer class="app-footer"><span>Spliz <span class="footer-dot">•</span> Shared money, clearer conversations.</span><span class="demo-indicator"><i></i> Demo data stays in this browser</span></footer>
-    </div>
-  </div>
-
-  <div class="modal-layer" id="modal-layer" aria-hidden="true">
-    <div class="modal-scrim" data-action="close-modal"></div>
-    <section class="modal-card" id="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title"></section>
-  </div>
-  <div class="toast-stack" id="toast-stack" aria-live="polite" aria-atomic="true"></div>
-  <script type="module" src="./js/app.js"></script>
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>

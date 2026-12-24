@@ -6,6 +6,7 @@ import app.spliz.entity.UserPreferences;
 import app.spliz.entity.UserPrivacy;
 import app.spliz.exception.BadRequestException;
 import app.spliz.exception.DuplicateResourceException;
+import app.spliz.exception.InvalidCredentialsException;
 import app.spliz.exception.ResourceNotFoundException;
 import app.spliz.repository.GroupMemberRepository;
 import app.spliz.repository.UserPreferencesRepository;
@@ -13,6 +14,7 @@ import app.spliz.repository.UserPrivacyRepository;
 import app.spliz.repository.UserRepository;
 import app.spliz.service.UserService;
 import app.spliz.util.MaskingUtils;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,16 +31,19 @@ public class UserServiceImpl implements UserService {
     private final UserPreferencesRepository userPreferencesRepository;
     private final UserPrivacyRepository userPrivacyRepository;
     private final GroupMemberRepository groupMemberRepository;
+    private final PasswordEncoder passwordEncoder;
 
     public UserServiceImpl(
             UserRepository userRepository,
             UserPreferencesRepository userPreferencesRepository,
             UserPrivacyRepository userPrivacyRepository,
-            GroupMemberRepository groupMemberRepository) {
+            GroupMemberRepository groupMemberRepository,
+            PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
         this.userPreferencesRepository = userPreferencesRepository;
         this.userPrivacyRepository = userPrivacyRepository;
         this.groupMemberRepository = groupMemberRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Override
@@ -222,6 +227,29 @@ public class UserServiceImpl implements UserService {
         privacy.setUpdatedAt(Instant.now());
         UserPrivacy saved = userPrivacyRepository.save(privacy);
         return toPrivacyDto(saved);
+    }
+
+    @Override
+    @Transactional
+    public void changePassword(UUID userId, ChangePasswordRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+
+        if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPasswordHash())) {
+            throw new InvalidCredentialsException("Current password is incorrect");
+        }
+
+        if (passwordEncoder.matches(request.getNewPassword(), user.getPasswordHash())) {
+            throw new BadRequestException(
+                    "New password must be different from current password",
+                    "newPassword",
+                    "Must differ from current password"
+            );
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        user.setUpdatedAt(Instant.now());
+        userRepository.save(user);
     }
 
     private UserProfileResponse toUserProfileResponse(User user) {

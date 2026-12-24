@@ -17,4 +17,6 @@ public interface UserService {
     UserPrivacyDto getPrivacy(UUID userId);
 
     UserPrivacyDto updatePrivacy(UUID userId, UpdatePrivacyRequest request);
+
+    void changePassword(UUID userId, ChangePasswordRequest request);
 }

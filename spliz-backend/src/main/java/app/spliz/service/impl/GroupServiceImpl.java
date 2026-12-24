@@ -7,6 +7,7 @@ import app.spliz.entity.GroupMember;
 import app.spliz.entity.User;
 import app.spliz.entity.enums.GroupRole;
 import app.spliz.entity.enums.InvitationStatus;
+import app.spliz.event.AppEvent;
 import app.spliz.exception.BadRequestException;
 import app.spliz.exception.DuplicateResourceException;
 import app.spliz.exception.ForbiddenException;
@@ -17,6 +18,7 @@ import app.spliz.repository.GroupMemberRepository;
 import app.spliz.repository.GroupRepository;
 import app.spliz.repository.UserRepository;
 import app.spliz.service.GroupService;
+import app.spliz.service.SseEmitterService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,6 +38,7 @@ public class GroupServiceImpl implements GroupService {
     private final FriendRequestRepository friendRequestRepository;
     private final GroupInvitationRepository groupInvitationRepository;
     private final app.spliz.service.ActivityLogService activityLogService;
+    private final SseEmitterService sseEmitterService;
 
     public GroupServiceImpl(
             GroupRepository groupRepository,
@@ -43,13 +46,15 @@ public class GroupServiceImpl implements GroupService {
             UserRepository userRepository,
             FriendRequestRepository friendRequestRepository,
             GroupInvitationRepository groupInvitationRepository,
-            app.spliz.service.ActivityLogService activityLogService) {
+            app.spliz.service.ActivityLogService activityLogService,
+            SseEmitterService sseEmitterService) {
         this.groupRepository = groupRepository;
         this.groupMemberRepository = groupMemberRepository;
         this.userRepository = userRepository;
         this.friendRequestRepository = friendRequestRepository;
         this.groupInvitationRepository = groupInvitationRepository;
         this.activityLogService = activityLogService;
+        this.sseEmitterService = sseEmitterService;
     }
 
     @Override
@@ -68,6 +73,8 @@ public class GroupServiceImpl implements GroupService {
         GroupMember savedOwnerMember = groupMemberRepository.save(ownerMember);
 
         activityLogService.log(savedGroup, creator, "GROUP_CREATED", "GROUP", savedGroup.getId(), "Created group '" + savedGroup.getName() + "'");
+
+        sseEmitterService.sendToUser(currentUserId, AppEvent.of("group.created", savedGroup.getId(), savedGroup.getId(), currentUserId));
 
         GroupMemberResponse ownerResponse = mapToMemberResponse(savedOwnerMember);
         return mapToGroupResponse(savedGroup, GroupRole.OWNER, 1, List.of(ownerResponse));
@@ -137,6 +144,8 @@ public class GroupServiceImpl implements GroupService {
 
         activityLogService.log(updatedGroup, currentMember.getUser(), "GROUP_UPDATED", "GROUP", updatedGroup.getId(), "Updated group details");
 
+        sseEmitterService.sendToGroup(groupId, AppEvent.of("group.updated", updatedGroup.getId(), groupId, currentUserId));
+
         return mapToGroupResponse(updatedGroup, currentMember.getRole(), memberCount, null);
     }
 
@@ -157,6 +166,7 @@ public class GroupServiceImpl implements GroupService {
         groupRepository.save(group);
 
         activityLogService.log(group, currentMember.getUser(), "GROUP_ARCHIVED", "GROUP", group.getId(), "Archived group '" + group.getName() + "'");
+        sseEmitterService.sendToGroup(groupId, AppEvent.of("group.archived", group.getId(), groupId, currentUserId));
     }
 
     @Override
@@ -234,6 +244,9 @@ public class GroupServiceImpl implements GroupService {
 
             activityLogService.log(group, caller.getUser(), "MEMBER_ADDED", "GROUP_MEMBER", savedMember.getId(), "Added " + targetUser.getDisplayName() + " to group");
 
+            sseEmitterService.sendToGroup(groupId, AppEvent.of("group.member.added", savedMember.getId(), groupId, currentUserId));
+            sseEmitterService.sendToUser(targetUser.getId(), AppEvent.of("group.member.added", savedMember.getId(), groupId, currentUserId));
+
             return mapToMemberResponse(savedMember);
         } else {
             // Non-friend: create pending invitation instead of direct membership
@@ -247,6 +260,9 @@ public class GroupServiceImpl implements GroupService {
             GroupInvitation savedInvitation = groupInvitationRepository.save(invitation);
 
             activityLogService.log(group, caller.getUser(), "INVITATION_SENT", "GROUP_INVITATION", savedInvitation.getId(), "Sent group invitation to " + targetUser.getDisplayName());
+
+            sseEmitterService.sendToUser(targetUser.getId(), AppEvent.of("group.invitation.created", savedInvitation.getId(), groupId, currentUserId));
+            sseEmitterService.sendToUser(currentUserId, AppEvent.of("group.invitation.created", savedInvitation.getId(), groupId, currentUserId));
 
             return new GroupMemberResponse(
                     null,
@@ -313,6 +329,9 @@ public class GroupServiceImpl implements GroupService {
                 targetMember.getId(),
                 isSelfRemoval ? caller.getUser().getDisplayName() + " left the group" : "Removed " + targetMember.getUser().getDisplayName() + " from group"
         );
+
+        sseEmitterService.sendToGroup(groupId, AppEvent.of("group.member.removed", targetMember.getId(), groupId, currentUserId));
+        sseEmitterService.sendToUser(targetMember.getUser().getId(), AppEvent.of("group.member.removed", targetMember.getId(), groupId, currentUserId));
     }
 
     @Override

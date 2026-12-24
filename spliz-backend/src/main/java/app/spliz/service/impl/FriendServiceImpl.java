@@ -7,6 +7,7 @@ import app.spliz.entity.FriendRequest;
 import app.spliz.entity.User;
 import app.spliz.entity.UserPrivacy;
 import app.spliz.entity.enums.FriendRequestStatus;
+import app.spliz.event.AppEvent;
 import app.spliz.exception.BadRequestException;
 import app.spliz.exception.DuplicateResourceException;
 import app.spliz.exception.ForbiddenException;
@@ -15,6 +16,7 @@ import app.spliz.repository.FriendRequestRepository;
 import app.spliz.repository.UserPrivacyRepository;
 import app.spliz.repository.UserRepository;
 import app.spliz.service.FriendService;
+import app.spliz.service.SseEmitterService;
 import app.spliz.util.MaskingUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,13 +33,16 @@ public class FriendServiceImpl implements FriendService {
     private final FriendRequestRepository friendRequestRepository;
     private final UserRepository userRepository;
     private final UserPrivacyRepository userPrivacyRepository;
+    private final SseEmitterService sseEmitterService;
 
     public FriendServiceImpl(FriendRequestRepository friendRequestRepository,
                              UserRepository userRepository,
-                             UserPrivacyRepository userPrivacyRepository) {
+                             UserPrivacyRepository userPrivacyRepository,
+                             SseEmitterService sseEmitterService) {
         this.friendRequestRepository = friendRequestRepository;
         this.userRepository = userRepository;
         this.userPrivacyRepository = userPrivacyRepository;
+        this.sseEmitterService = sseEmitterService;
     }
 
     @Override
@@ -75,6 +80,7 @@ public class FriendServiceImpl implements FriendService {
         friendRequest.setCreatedAt(Instant.now());
 
         FriendRequest saved = friendRequestRepository.save(friendRequest);
+        sseEmitterService.sendToUser(recipientId, AppEvent.of("friend_request.created", saved.getId(), null, currentUserId));
         return mapToResponse(saved);
     }
 
@@ -116,6 +122,8 @@ public class FriendServiceImpl implements FriendService {
         request.setRespondedAt(Instant.now());
 
         FriendRequest saved = friendRequestRepository.save(request);
+        sseEmitterService.sendToUser(request.getSender().getId(), AppEvent.of("friend_request.accepted", saved.getId(), null, currentUserId));
+        sseEmitterService.sendToUser(currentUserId, AppEvent.of("friend_request.accepted", saved.getId(), null, currentUserId));
         return mapToResponse(saved);
     }
 
@@ -136,6 +144,8 @@ public class FriendServiceImpl implements FriendService {
         request.setRespondedAt(Instant.now());
 
         FriendRequest saved = friendRequestRepository.save(request);
+        sseEmitterService.sendToUser(request.getSender().getId(), AppEvent.of("friend_request.declined", saved.getId(), null, currentUserId));
+        sseEmitterService.sendToUser(currentUserId, AppEvent.of("friend_request.declined", saved.getId(), null, currentUserId));
         return mapToResponse(saved);
     }
 
@@ -155,6 +165,8 @@ public class FriendServiceImpl implements FriendService {
         request.setStatus(FriendRequestStatus.CANCELLED);
         request.setRespondedAt(Instant.now());
         friendRequestRepository.save(request);
+        sseEmitterService.sendToUser(request.getRecipient().getId(), AppEvent.of("friend_request.cancelled", request.getId(), null, currentUserId));
+        sseEmitterService.sendToUser(currentUserId, AppEvent.of("friend_request.cancelled", request.getId(), null, currentUserId));
     }
 
     @Override
@@ -200,6 +212,8 @@ public class FriendServiceImpl implements FriendService {
         friendship.setStatus(FriendRequestStatus.CANCELLED);
         friendship.setRespondedAt(Instant.now());
         friendRequestRepository.save(friendship);
+        sseEmitterService.sendToUser(friendUserId, AppEvent.of("friend.removed", friendship.getId(), null, currentUserId));
+        sseEmitterService.sendToUser(currentUserId, AppEvent.of("friend.removed", friendship.getId(), null, currentUserId));
     }
 
     private FriendRequestResponse mapToResponse(FriendRequest fr) {

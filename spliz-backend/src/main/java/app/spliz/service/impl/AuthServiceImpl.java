@@ -58,6 +58,12 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public UserResponse register(RegisterRequest request) {
+        return register(request, null, null);
+    }
+
+    @Override
+    @Transactional
+    public UserResponse register(RegisterRequest request, HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
         String normalizedEmail = request.getEmail().trim().toLowerCase();
         String normalizedMobile = request.getMobile().trim();
         String normalizedUpi = request.getUpiId().trim().toLowerCase();
@@ -103,7 +109,7 @@ public class AuthServiceImpl implements AuthService {
         }
         userPrivacyRepository.save(privacy);
 
-        return toUserResponse(savedUser, null);
+        return establishSessionForUser(savedUser, httpRequest, httpResponse);
     }
 
     @Override
@@ -122,7 +128,11 @@ public class AuthServiceImpl implements AuthService {
             throw new InvalidCredentialsException("Account is " + user.getStatus());
         }
 
-        // 1. Establish Spring Security Authentication Context
+        return establishSessionForUser(user, httpRequest, httpResponse);
+    }
+
+    @Override
+    public UserResponse establishSessionForUser(User user, HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
         CustomUserDetails userDetails = new CustomUserDetails(user);
         UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                 userDetails, null, userDetails.getAuthorities());
@@ -131,14 +141,11 @@ public class AuthServiceImpl implements AuthService {
         context.setAuthentication(authentication);
         SecurityContextHolder.setContext(context);
 
-        // 2. Persist in HTTP Session for session-cookie support
         if (httpRequest != null && httpResponse != null) {
             securityContextRepository.saveContext(context, httpRequest, httpResponse);
         }
 
-        // 3. Generate JWT Token for Bearer token support
         String token = jwtTokenProvider.generateToken(user.getId(), user.getEmail());
-
         return toUserResponse(user, token);
     }
 

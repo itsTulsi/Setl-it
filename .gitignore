@@ -1,5 +1,5 @@
 # -----------------------------------------------------------------------
-# Spliz – root .gitignore
+# Setl-it – root .gitignore
 # -----------------------------------------------------------------------
 
 # Secrets – NEVER commit these
@@ -37,8 +37,10 @@ spliz-backend/.mvn/wrapper/maven-wrapper.jar
 # Spring Boot
 spring-shell.log
 
-# Node (if frontend tooling added later)
+# Node / Vite
 node_modules/
+dist/
+spliz-frontend/dist/
 npm-debug.log*
 yarn-error.log*
 
