@@ -57,9 +57,9 @@ export const LoginPage: React.FC = () => {
 
   useEffect(() => {
     let active = true;
-    apiClient('/health')
-      .then(() => {
-        if (active) setServerOnline('online');
+    apiClient<{ status?: string }>('/health')
+      .then((res) => {
+        if (active) setServerOnline(res?.status === 'UP' ? 'online' : 'offline');
       })
       .catch(() => {
         if (active) setServerOnline('offline');

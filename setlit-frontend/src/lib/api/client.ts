@@ -126,15 +126,23 @@ export async function apiClient<T = any>(
   }
 
   if (!response.ok) {
-    const isProxyOffline = response.status >= 500 && !isJson;
-    const errorMsg = isProxyOffline
-      ? 'Unable to reach the Setl-it server. Start the backend server or click "Use demo".'
+    const isBackendMissing = !isJson && (response.status >= 500 || response.status === 404);
+    const errorMsg = isBackendMissing
+      ? 'Unable to reach the Setl-it backend API. Click "Use demo" to preview in your browser.'
       : data?.message || response.statusText || 'Request failed';
-    const errorCode = isProxyOffline
+    const errorCode = isBackendMissing
       ? 'SERVICE_UNAVAILABLE'
       : data?.code || (response.status === 401 ? 'UNAUTHORIZED' : response.status === 403 ? 'FORBIDDEN' : 'API_ERROR');
     const fieldErrors = data?.fieldErrors;
     throw new ApiError(response.status, errorMsg, errorCode, fieldErrors);
+  }
+
+  if (!isJson) {
+    throw new ApiError(
+      503,
+      'Backend API is not connected to this host. Click "Use demo" to explore offline.',
+      'SERVICE_UNAVAILABLE'
+    );
   }
 
   return data as T;
