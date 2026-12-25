@@ -6,9 +6,9 @@
 .env
 *.env
 !*.env.example
-spliz-backend/.env
-spliz-backend/src/main/resources/application-local.yml
-spliz-backend/src/main/resources/application-secret.yml
+setlit-backend/.env
+setlit-backend/src/main/resources/application-local.yml
+setlit-backend/src/main/resources/application-secret.yml
 
 # OS
 .DS_Store
@@ -26,9 +26,9 @@ desktop.ini
 nbproject/
 
 # Java / Maven build artifacts
-spliz-backend/target/
-spliz-backend/.mvn/wrapper/maven-wrapper.jar
-!spliz-backend/.mvn/wrapper/maven-wrapper.properties
+setlit-backend/target/
+setlit-backend/.mvn/wrapper/maven-wrapper.jar
+!setlit-backend/.mvn/wrapper/maven-wrapper.properties
 *.class
 *.jar
 *.war
@@ -40,7 +40,7 @@ spring-shell.log
 # Node / Vite
 node_modules/
 dist/
-spliz-frontend/dist/
+setlit-frontend/dist/
 npm-debug.log*
 yarn-error.log*
 
