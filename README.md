@@ -1,6 +1,6 @@
 # Setl-it — Split fair. Settle fast.
 
-**Live Frontend:** [setl-it.vercel.app](https://setl-it.vercel.app)
+**Live App:** [setl-it.vercel.app](https://setl-it.vercel.app) (full-stack on Vercel Services + Neon Postgres)
 
 Setl-it is a full-stack social shared-expense manager built with **React 18**, **TypeScript**, **Vite**, and **Spring Boot 3.4.5** (**Java 21**) backed by **PostgreSQL** and **Flyway** (`V1`–`V6`). Track group spending, split bills with precision, simplify debts into minimal transfers, settle via UPI QR/deep links with receiver confirmation, and get live updates over Server-Sent Events (SSE) — or explore immediately using **Offline Demo Mode**.
 
@@ -17,19 +17,19 @@ flowchart LR
         SPA --> Demo["Stateful Demo Store (sessionStorage)"]
     end
 
-    SPA -- "REST + Cookies + X-XSRF-TOKEN" --> Proxy["Vite Dev Proxy (:5500) / Production API"]
+    SPA -- "REST + Cookies + X-XSRF-TOKEN" --> Proxy["Vite Dev Proxy (:5500) / Vercel Services (/api/*)"]
     SPA -- "GET /api/events (SSE)" --> Proxy
 
     Proxy --> Security["Spring Security (JWT Cookie / Bearer + CSRF)"]
     Security --> Controllers["12 REST Controllers (/api/*)"]
 
-    subgraph BackendServices["setlit-backend (Spring Boot 3.4.5 / Java 21)"]
+    subgraph BackendServices["setlit-backend (Spring Boot 3.4.5 Container / Java 21)"]
         Controllers --> Ledger["Expense Split & Debt Simplifier"]
         Controllers --> Social["Groups, Invites, Friends & QR Tokens"]
         Controllers --> Events["SSE Event Broadcaster"]
     end
 
-    BackendServices --> DB[("PostgreSQL 17 + Flyway V1-V6")]
+    BackendServices --> DB[("PostgreSQL 17 (Local / Neon Serverless) + Flyway V1-V6")]
 ```
 
 ---
@@ -115,8 +115,8 @@ Adaptive mobile navigation with drawer menu, card-based expense list, and a bott
 | **Realtime & QR** | `@microsoft/fetch-event-source` (SSE), `qrcode` (client-side UPI & profile QR) |
 | **Backend** | Spring Boot 3.4.5 (Java 21), Spring Security, Spring Data JPA, Jakarta Validation |
 | **Auth** | JJWT (`0.12.6`), HTTP-only JWT cookies + CSRF token (`X-XSRF-TOKEN`) |
-| **Database & Migrations** | PostgreSQL 17, Flyway migrations (`V1` through `V6`) |
-| **Hosting** | Vercel (Frontend SPA at [setl-it.vercel.app](https://setl-it.vercel.app)) |
+| **Database & Migrations** | PostgreSQL 17 / Neon Serverless Postgres, Flyway migrations (`V1` through `V6`) |
+| **Hosting** | Vercel Services (`setlit-frontend` Vite SPA + `setlit-backend` container at [setl-it.vercel.app](https://setl-it.vercel.app)) + Neon Postgres |
 
 ---
 
@@ -126,12 +126,13 @@ Adaptive mobile navigation with drawer menu, card-based expense list, and a bott
 Setl-it/
 ├── docs/
 │   └── screenshots/             # UI screenshots referenced in README
+├── vercel.json                  # Vercel Services routing (/api/* -> backend container, /* -> frontend)
 ├── setlit-backend/              # Spring Boot 3.4.5 API (Java 21+, Security, JPA, Flyway V1–V6)
+│   ├── Dockerfile.vercel        # Multi-stage OCI container build for Vercel Functions
 │   └── src/main/
 │       ├── java/app/spliz/controller/   # Auth, Events (SSE), Expenses, Friends, Groups, Invites, Profile QR, Users
 │       └── resources/db/migration/      # Flyway migrations V1–V6
 ├── setlit-frontend/             # React 18 + TypeScript + Vite SPA (:5500)
-│   └── vercel.json              # SPA route rewrites for Vercel deployment
 └── setlit-frontend-vanilla/     # Archived prototype backup of the original HTML/JS frontend
 ```
 
@@ -150,7 +151,7 @@ cd setlit-backend
 .\mvnw.cmd spring-boot:run
 ```
 
-Run the backend test suite (`132` tests):
+Run the backend test suite (`135` tests):
 ```powershell
 cd setlit-backend
 .\mvnw.cmd test
@@ -172,5 +173,5 @@ npm.cmd run build
 ```
 
 ### 3. Live Mode vs. Offline Demo Mode
-- **Live Account Mode**: Sign up with your name, email, 10-digit Indian or E.164 mobile number, and optional UPI ID (which can also be added later in Settings).
-- **Offline Demo Mode**: Click **Use demo** on `/login` (or visit [setl-it.vercel.app](https://setl-it.vercel.app) without a running backend) to explore a stateful sample workspace persisted in `sessionStorage` (`setlit_demo_session` / `setlit_demo_store_v1`) with pre-populated groups, expenses, UPI settlement suggestions, and activity.
+- **Live Account Mode**: Sign up with your name, email, 10-digit Indian or E.164 mobile number, and optional UPI ID (which can also be added later in Settings) — works both locally and live at [setl-it.vercel.app](https://setl-it.vercel.app).
+- **Offline Demo Mode**: Click **Use demo** on `/login` to explore a stateful sample workspace persisted in `sessionStorage` (`setlit_demo_session` / `setlit_demo_store_v1`) with pre-populated groups, expenses, UPI settlement suggestions, and activity.
