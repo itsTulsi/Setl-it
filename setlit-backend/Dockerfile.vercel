@@ -1,0 +1,18 @@
+FROM maven:3.9.9-eclipse-temurin-21-alpine AS builder
+WORKDIR /build
+
+COPY pom.xml .
+RUN mvn -B dependency:go-offline
+
+COPY src ./src
+RUN mvn -B -DskipTests package && cp /build/target/setlit-backend-*.jar /build/app.jar
+
+FROM eclipse-temurin:21-jre-alpine
+WORKDIR /app
+
+COPY --from=builder /build/app.jar /app/app.jar
+
+ENV PORT=80
+EXPOSE 80
+
+ENTRYPOINT ["sh", "-c", "exec java -XX:MaxRAMPercentage=70.0 -XX:TieredStopAtLevel=1 -Djava.security.egd=file:/dev/./urandom -jar /app/app.jar"]

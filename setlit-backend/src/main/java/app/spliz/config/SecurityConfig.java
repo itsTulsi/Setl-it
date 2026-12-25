@@ -124,20 +124,33 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        java.util.List<String> origins = new java.util.ArrayList<>();
+        java.util.List<String> originPatterns = new java.util.ArrayList<>();
         if (frontendOrigin != null && !frontendOrigin.isBlank()) {
-            origins.add(frontendOrigin);
-        }
-        for (String localOrigin : java.util.List.of(
-                "http://localhost:5500", "http://127.0.0.1:5500",
-                "http://localhost:3000", "http://127.0.0.1:3000",
-                "http://localhost:8000", "http://127.0.0.1:8000",
-                "http://localhost:8080", "http://127.0.0.1:8080")) {
-            if (!origins.contains(localOrigin)) {
-                origins.add(localOrigin);
+            for (String origin : frontendOrigin.split(",")) {
+                String trimmed = origin.trim();
+                if (!trimmed.isEmpty() && !originPatterns.contains(trimmed)) {
+                    originPatterns.add(trimmed);
+                }
             }
         }
-        configuration.setAllowedOrigins(origins);
+        String vercelUrl = System.getenv("VERCEL_URL");
+        if (vercelUrl != null && !vercelUrl.isBlank()) {
+            originPatterns.add("https://" + vercelUrl.trim());
+        }
+        String vercelProdUrl = System.getenv("VERCEL_PROJECT_PRODUCTION_URL");
+        if (vercelProdUrl != null && !vercelProdUrl.isBlank()) {
+            originPatterns.add("https://" + vercelProdUrl.trim());
+        }
+        for (String defaultPattern : java.util.List.of(
+                "https://setl-it.vercel.app",
+                "https://setl-it-*.vercel.app",
+                "http://localhost:*",
+                "http://127.0.0.1:*")) {
+            if (!originPatterns.contains(defaultPattern)) {
+                originPatterns.add(defaultPattern);
+            }
+        }
+        configuration.setAllowedOriginPatterns(originPatterns);
         configuration.setAllowedMethods(java.util.List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(java.util.List.of("*"));
         configuration.setAllowCredentials(true);

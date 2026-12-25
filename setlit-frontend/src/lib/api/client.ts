@@ -71,7 +71,7 @@ export async function apiClient<T = any>(
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  if (isWrite && !headers.has('X-XSRF-TOKEN')) {
+  if (isWrite && !token && !headers.has('X-XSRF-TOKEN')) {
     const csrfToken = await ensureCsrfCookie();
     if (csrfToken) {
       headers.set('X-XSRF-TOKEN', csrfToken);
@@ -79,7 +79,7 @@ export async function apiClient<T = any>(
   }
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 12000);
+  const timeoutId = setTimeout(() => controller.abort(), 30000);
   if (options.signal) {
     options.signal.addEventListener('abort', () => controller.abort(), { once: true });
   }

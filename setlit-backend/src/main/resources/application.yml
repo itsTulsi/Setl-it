@@ -1,5 +1,6 @@
 server:
-  port: ${SERVER_PORT:8080}
+  port: ${PORT:${SERVER_PORT:8080}}
+  forward-headers-strategy: framework
   servlet:
     session:
       cookie:
@@ -13,6 +14,13 @@ spring:
     username: ${DB_USERNAME:spliz_app}
     password: ${DB_PASSWORD:splizadmin@2319}
     driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:5}
+      minimum-idle: ${DB_POOL_MIN_IDLE:1}
+      connection-timeout: 20000
+      idle-timeout: 60000
+      max-lifetime: 300000
+      keepalive-time: 30000
   jpa:
     open-in-view: false
     hibernate:
